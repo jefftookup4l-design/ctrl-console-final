@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTRL // Countdown &amp; Security Console</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<meta name="theme-color" content="#141419">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CTRL">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#141419;
+    --panel:#1b1c22;
+    --panel-raised:#212228;
+    --line:#2c2d35;
+    --text:#e7e7ea;
+    --dim:#8a8b96;
+    --amber:#ffb454;
+    --green:#5ce6a0;
+    --red:#ff5c5c;
+    --cyan:#5cc9e6;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 20% -10%, rgba(92,201,230,0.05), transparent 40%),
+      radial-gradient(circle at 90% 110%, rgba(255,180,84,0.05), transparent 45%),
+      var(--bg);
+    color:var(--text);
+    font-family:'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:24px;
+    position:relative;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.018) 0px,
+      rgba(255,255,255,0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+    z-index:1000;
+  }
+
+  .frame{
+    width:100%;
+    max-width:440px;
+  }
+
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:14px;
+    padding:0 2px;
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    font-size:12px; letter-spacing:0.18em; color:var(--dim);
+    text-transform:uppercase;
+  }
+  .brand b{color:var(--text); letter-spacing:0.14em;}
+  .led{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--dim);
+    box-shadow:0 0 0 rgba(0,0,0,0);
+    transition:background .3s, box-shadow .3s;
+  }
+  .led.ready{background:var(--green); box-shadow:0 0 8px var(--green);}
+  .led.armed{background:var(--amber); box-shadow:0 0 8px var(--amber); animation:pulse 1s infinite;}
+  .led.alarm{background:var(--red); box-shadow:0 0 10px var(--red); animation:pulse .4s infinite;}
+  .led.dead{background:#55565f;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:28px 26px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.35);
+    position:relative;
+  }
+  .phase-tag{
+    position:absolute;
+    top:-11px; left:22px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    padding:2px 10px;
+    border-radius:5px;
+    font-size:10px;
+    letter-spacing:0.16em;
+    color:var(--dim);
+  }
+  h1{
+    font-size:16px;
+    letter-spacing:0.06em;
+    margin:6px 0 4px;
+    color:var(--text);
+  }
+  .sub{
+    font-size:12px;
+    color:var(--dim);
+    margin:0 0 22px;
+    line-height:1.5;
+  }
+  label{
+    display:block;
+    font-size:10px;
+    letter-spacing:0.14em;
+    color:var(--dim);
+    margin-bottom:6px;
+    text-transform:uppercase;
+  }
+  .field{margin-bottom:16px;}
+  input[type=text], input[type=password], input[type=number]{
+    width:100%;
+    background:#0f0f13;
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:inherit;
+    font-size:14px;
+    padding:11px 12px;
+    border-radius:6px;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input:focus{
+    border-color:var(--cyan);
+    box-shadow:0 0 0 3px rgba(92,201,230,0.12);
+  }
+  input:disabled{opacity:.4; cursor:not-allowed;}
+
+  button{
+    width:100%;
+    font-family:inherit;
+    font-size:12px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    font-weight:600;
+    padding:13px 14px;
+    border-radius:6px;
+    border:1px solid transparent;
+    cursor:pointer;
+    transition:transform .08s, filter .15s, opacity .15s;
+  }
+  button:active{transform:translateY(1px);}
+  button:disabled{opacity:.35; cursor:not-allowed;}
+
+  .btn-primary{
+    background:var(--cyan);
+    color:#0b1116;
+  }
+  .btn-primary:hover:not(:disabled){filter:brightness(1.08);}
+
+  .btn-start{
+    background:var(--green);
+    color:#08130d;
+  }
+  .btn-start:hover:not(:disabled){filter:brightness(1.08);}
+
+  .btn-kill{
+    background:var(--red);
+    color:#1a0505;
+    font-weight:800;
+    letter-spacing:0.18em;
+    padding:16px 14px;
+    box-shadow:0 0 0 rgba(255,92,92,0);
+    animation:killglow 2s infinite;
+  }
+  @keyframes killglow{
+    0%,100%{box-shadow:0 0 0 rgba(255,92,92,0);}
+    50%{box-shadow:0 0 18px rgba(255,92,92,0.35);}
+  }
+  .btn-kill:hover:not(:disabled){filter:brightness(1.1);}
+
+  .btn-ghost{
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--dim);
+  }
+  .btn-ghost:hover:not(:disabled){border-color:var(--dim); color:var(--text);}
+
+  .msg{
+    font-size:12px;
+    padding:10px 12px;
+    border-radius:6px;
+    margin-bottom:16px;
+    display:none;
+    letter-spacing:0.02em;
+  }
+  .msg.error{
+    display:block;
+    background:rgba(255,92,92,0.09);
+    border:1px solid rgba(255,92,92,0.35);
+    color:var(--red);
+  }
+
+  .welcome{
+    font-size:12px;
+    color:var(--dim);
+    margin-bottom:20px;
+  }
+  .welcome b{color:var(--green);}
+
+  .timer-display{
+    text-align:center;
+    font-size:56px;
+    font-weight:700;
+    letter-spacing:0.05em;
+    padding:26px 0;
+    margin-bottom:20px;
+    background:#0f0f13;
+    border:1px solid var(--line);
+    border-radius:8px;
+    color:var(--amber);
+    font-variant-numeric:tabular-nums;
+  }
+  .timer-display.alarm{
+    color:var(--red);
+    animation:pulse .5s infinite;
+  }
+  .status-row{
+    display:flex;
+    justify-content:space-between;
+    font-size:10px;
+    letter-spacing:0.12em;
+    color:var(--dim);
+    text-transform:uppercase;
+    margin:-10px 0 18px;
+  }
+  .status-row span:last-child{color:var(--text);}
+
+  .divider{
+    height:1px;
+    background:var(--line);
+    margin:20px 0;
+  }
+
+  .footer-note{
+    text-align:center;
+    font-size:10px;
+    color:#4d4e57;
+    margin-top:16px;
+    letter-spacing:0.1em;
+  }
+
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <div class="topbar">
+    <div class="brand"><span class="led dead" id="topLed"></span><b>CTRL</b> / COUNTDOWN &amp; SECURITY CONSOLE</div>
+  </div>
+
+  <!-- SCREEN 1 : AUTHENTICATION -->
+  <div class="panel" id="screen1">
+    <div class="phase-tag">PHASE 01 — AUTH</div>
+    <h1>Operator Authentication</h1>
+    <p class="sub">Enter authorized credentials to unlock the timer configuration panel.</p>
+
+    <div class="msg" id="authMsg"></div>
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input type="text" id="username" autocomplete="off" placeholder="Mykho / Jepri">
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" autocomplete="off" placeholder="••••••••">
+    </div>
+    <button class="btn-primary" id="authBtn" onclick="handleAuth()">Authenticate</button>
+  </div>
+
+  <!-- SCREEN 2 : TIMER SETUP -->
+  <div class="panel hidden" id="screen2">
+    <div class="phase-tag">PHASE 02 — CONFIGURE</div>
+    <h1>Timer Configuration</h1>
+    <p class="welcome">Welcome, <b id="welcomeName">Operator</b>. System status is <b id="readyStatus" style="color:var(--green)">READY</b>.</p>
+
+    <div class="field">
+      <label for="duration">Cooldown duration (seconds)</label>
+      <input type="number" id="duration" min="1" step="1" placeholder="e.g. 60">
+    </div>
+    <button class="btn-start" onclick="handleStart()">Start Countdown</button>
+  </div>
+
+  <!-- SCREEN 3 : ACTIVE COUNTDOWN -->
+  <div class="panel hidden" id="screen3">
+    <div class="phase-tag">PHASE 03 — ACTIVE</div>
+    <h1>Countdown In Progress</h1>
+    <div class="status-row"><span>Firebase status</span><span id="liveStatus">COUNTDOWN</span></div>
+
+    <div class="timer-display" id="timerDisplay">00:00</div>
+
+    <button class="btn-kill" onclick="handleTerminate()">Terminate Program</button>
+    <div class="divider"></div>
+    <p class="sub" style="margin-bottom:0;">Terminating immediately halts the client timer and sets remote status to <b style="color:var(--red)">TERMINATED</b>. The ESP32 will silence its buzzer and stand down.</p>
+  </div>
+
+  <!-- SCREEN 4 : END STATE (ALARM / TERMINATED) -->
+  <div class="panel hidden" id="screen4">
+    <div class="phase-tag" id="endTag">PHASE 04 — END STATE</div>
+    <h1 id="endTitle">Alarm Triggered</h1>
+    <p class="sub" id="endSub">Countdown reached zero. Remote status set to ALARM — the buzzer will sound for 2 seconds on the device.</p>
+    <button class="btn-ghost" onclick="resetConsole()">Reset Console</button>
+  </div>
+
+  <div class="footer-note">RTDB system/* · Firestore loginAttempts</div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
